@@ -1,0 +1,360 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — AI Study Planner Pro{% endblock %}
+
+{% block extra_css %}
+<style>
+    .greeting-card {
+        background: linear-gradient(135deg, #312e81 0%, #4f46e5 50%, #6366f1 100%);
+        border-radius: 12px;         
+        padding: 12px 16px   1rem 1.5rem;
+        color: #fff;
+        position: relative;
+        overflow: hidden;
+        margin-bottom: 12px;
+    }
+    .greeting-card::before {
+        content: '';
+        position: absolute;
+        top: -60px; right: -60px;
+        width: 200px; height: 200px;
+        border-radius: 12%;
+        background: rgba(255,255,255,.06);
+    }
+    .greeting-card::after {
+        content: '';
+        position: absolute;
+        bottom: -40px; right: 80px;
+        width: 140px; height: 140px;
+        border-radius: 50%;
+        background: rgba(255,255,255,.04);
+    }
+    .greeting-time { font-size: .78rem; color: #a5b4fc; text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
+    .greeting-name { font-family: var(--font-display); font-size: 1.75rem; font-weight: 800; margin: .25rem 0; }
+    .greeting-sub  { font-size: .9rem; color: #c7d2fe; }
+    .quote-text { font-size: 1rem; font-style: italic; color: #e0e7ff; margin-top: 1rem; }
+    .quote-author { font-size: .78rem; color: #a5b4fc; margin-top: .25rem; }
+
+    .exam-item {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        padding: .85rem 0;
+        border-bottom: 1px solid var(--border);
+    }
+    .exam-item:last-child { border-bottom: none; }
+    .exam-dot {
+        width: 10px; height: 10px;
+        border-radius: 50%;
+        flex-shrink: 0;
+    }
+
+    .weak-alert {
+        background: linear-gradient(135deg, #fff7ed, #fef3c7);
+        border: 1px solid #fde68a;
+        border-radius: var(--radius-md);
+        padding: 1rem 1.25rem;
+        display: flex;
+        align-items: flex-start;
+        gap: .75rem;
+        margin-bottom: .1rem;
+    }
+
+    .task-item {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        padding: 1rem 1.25rem;
+        margin-bottom: .75rem;
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        transition: all .2s;
+    }
+    .task-item:hover { box-shadow: var(--shadow-sm); transform: translateX(3px); }
+    .task-priority-bar {
+        width: 4px;
+        height: 40px;
+        border-radius: 2px;
+        flex-shrink: 0;
+    }
+
+    .tip-card {
+        background: linear-gradient(135deg, #ecfdf5, #f0fdf4);
+        border: 1px solid #a7f3d0;
+        border-radius: var(--radius-md);
+        padding: 1rem 1.25rem;
+        font-size: .875rem;
+        color: #065f46;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-wrapper">
+
+    <!-- Greeting Card -->
+    <div class="greeting-card">
+        <div class="greeting-time" id="timeDisplay">Good morning</div>
+        <div class="greeting-name">Hi, {{user_name}}! 👋
+        </div>
+        <div class="greeting-sub">
+             your study overview for today
+        </div>
+        {% if quote %}
+        <div class="quote-text">"{{ quote.quote }}"</div>
+        <div class="quote-author">— {{ quote.author }}</div>
+        {% endif %}
+    </div>
+
+    <!-- Stat Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="stat-card">
+                <div class="stat-icon" style="background:#ede9fe">
+                    <i class="bi bi-book-fill text-brand" style="font-size:1.3rem"></i>
+                </div>
+                <div>
+                    <div class="stat-label">Subjects</div>
+                    <div class="stat-value">{{total_subjects}}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-card">
+                <div class="stat-icon" style="background:#dcfce7">
+                    <i class="bi bi-check-circle-fill" style="color:#16a34a;font-size:1.3rem"></i>
+                </div>
+                <div>
+                    <div class="stat-label">Completed</div>
+                    <div class="stat-value">{{ completed_topics }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-card">
+                <div class="stat-icon" style="background:#fef9c3">
+                    <i class="bi bi-hourglass-split" style="color:#b45309;font-size:1.3rem"></i>
+                </div>
+                <div>
+                    <div class="stat-label">Pending</div>
+                    <div class="stat-value">{{ pending_topics }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-card">
+                <div class="stat-icon" style="background:#fee2e2">
+                    <i class="bi bi-exclamation-triangle-fill" style="color:#dc2626;font-size:1.3rem"></i>
+                </div>
+                <div>
+                    <div class="stat-label">Weak</div>
+                    <div class="stat-value">{{ weak_subjects|length }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Left Column -->
+        <div class="col-lg-7">
+
+            <!-- Today's Priority Tasks -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <div class="section-title">
+                        <span class="dot"></span>Today's Priority Study Tasks
+                        <a href="{{url_for('planner')}}" class="ms-auto" style="font-size:.78rem;color:var(--brand);font-weight:600">
+                            View Full Plan →
+                        </a>
+                    </div>
+
+                    {% if today_tasks %}
+                        {% for task in today_tasks %}
+                        <div class="task-item">
+                            <div class="task-priority-bar" style="background:{{ task.color }}"></div>
+                            <div style="flex:1">
+                                <div style="font-weight:600;font-size:.9rem">{{ task.name }}</div>
+                                <div style="font-size:.75rem;color:var(--text-muted);margin-top:.1rem">
+                                    {{ task.difficulty }} difficulty
+                                    {% if task.days_left is not none %}
+                                    · {{ task.days_left }} days to exam
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div>
+                                <div class="progress" style="width:80px">
+                                    <div class="progress-bar" style="width:{{ task.progress or 0 }}%;background:{{ task.color }}"></div>
+                                </div>
+                                <div style="font-size:.68rem;color:var(--text-muted);text-align:right;margin-top:.2rem">
+                                    {{ task.progress or 0 }}%
+                                </div>
+                            </div>
+                            <span class="badge-difficulty badge-{{ task.difficulty|lower }}">
+                                {{ task.difficulty }}
+                            </span>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="empty-state">
+                            <i class="bi bi-journal-plus"></i>
+                            <h5>No subjects yet</h5>
+                            <p style="font-size:.8rem">Add subjects to see your daily plan</p>
+                            <a href="{{ url_for('subjects') }}" class="btn-brand mt-2" style="display:inline-block">Add Subject</a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Productivity Tip -->
+            {% if tip %}
+            <div class="tip-card mb-4">
+                <div style="font-weight:700;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:.35rem">
+                    <i class="bi bi-lightbulb-fill me-1"></i>Today's Tip
+                </div>
+                {{ tip }}
+            </div>
+            {% endif %}
+
+            <!-- Weak Subjects Alert -->
+            {% if weak_subjects %}
+            <div class="card">
+                <div class="card-body">
+                    <div class="section-title">
+                        <span class="dot" style="background:#ef4444"></span>
+                        ⚠️ Weak Subjects Detected
+                    </div>
+                    {% for ws in weak_subjects %}
+                    <div class="weak-alert">
+                        <i class="bi bi-exclamation-triangle-fill" style="color:#d97706;margin-top:.1rem"></i>
+                        <div>
+                            <div style="font-weight:600;font-size:.875rem">{{ ws.name }}</div>
+                            <div style="font-size:.78rem;color:#92400e;margin-top:.2rem">
+                                Only {{ ws.progress or 0 }}% complete — needs more revision hours.
+                                {% if ws.difficulty == 'Hard' %}This is a hard subject — allocate extra time!{% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                    <a href="{{ url_for('planner') }}" class="btn-brand d-inline-block mt-1" style="font-size:.8rem;padding:.45rem 1rem">
+                        <i class="bi bi-calendar-week me-1"></i>Generate Revision Plan
+                    </a>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Right Column -->
+        <div class="col-lg-5">
+
+            <!-- Upcoming Exams -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <div class="section-title">
+                        <span class="dot" style="background:#ef4444"></span>Upcoming Exams
+                        <span style="font-size:.75rem;color:var(--text-muted);font-weight:400;margin-left:auto">Next 14 days</span>
+                    </div>
+                    {% if upcoming_exams %}
+                        {% for exam in upcoming_exams %}
+                        <div class="exam-item">
+                            <div class="exam-dot"
+                                 style="background:{% if exam.days_left <= 2 %}#ef4444{% elif exam.days_left <= 5 %}#f97316{% elif exam.days_left <= 10 %}#f59e0b{% else %}#10b981{% endif %}">
+                            </div>
+                            <div style="flex:1">
+                                <div style="font-weight:600;font-size:.875rem">{{ exam.name }}</div>
+                                <div style="font-size:.75rem;color:var(--text-muted)">{{ exam.exam_date }}</div>
+                            </div>
+                            <span class="urgency-badge
+                                {% if exam.days_left <= 2 %}urgency-critical
+                                {% elif exam.days_left <= 5 %}urgency-high
+                                {% elif exam.days_left <= 10 %}urgency-medium
+                                {% else %}urgency-low{% endif %}">
+                                {{ exam.days_left }}d left
+                            </span>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="empty-state" style="padding:1.5rem 1rem">
+                            <i class="bi bi-calendar2-check" style="font-size:2rem"></i>
+                            <h5 style="font-size:.875rem">No exams in next 14 days</h5>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <div class="section-title">
+                        <span class="dot" style="background:#10b981"></span>Quick Actions
+                    </div>
+                    <div class="d-grid gap-2">
+                        <a href="{{ url_for('subjects') }}" class="btn-ghost d-flex align-items-center gap-2">
+                            <i class="bi bi-plus-circle" style="color:var(--brand)"></i> Add New Subject
+                        </a>
+                        <a href="{{ url_for('planner') }}" class="btn-ghost d-flex align-items-center gap-2">
+                            <i class="bi bi-cpu" style="color:var(--accent)"></i> Generate AI Timetable
+                        </a>
+                        <a href="{{ url_for('progress') }}" class="btn-ghost d-flex align-items-center gap-2">
+                            <i class="bi bi-bar-chart-line" style="color:#8b5cf6"></i> View Progress Charts
+                        </a>
+                        <a href="{{ url_for('notes') }}" class="btn-ghost d-flex align-items-center gap-2">
+                            <i class="bi bi-sticky" style="color:#f59e0b"></i> Add a Note
+                            {% if notes_count > 0 %}
+                            <span class="ms-auto" style="font-size:.7rem;background:#ede9fe;color:var(--brand);padding:.1rem .5rem;border-radius:100px;font-weight:700">
+                                {{ notes_count }}
+                            </span>
+                            {% endif %}
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Overall Progress Ring -->
+            {% if total_topics > 0 %}
+            <div class="card">
+                <div class="card-body text-center">
+                    <div class="section-title justify-content-center">
+                        <span class="dot" style="background:#8b5cf6"></span>Overall Completion
+                    </div>
+                    {% set pct = ((completed_topics / total_topics) * 100)|round|int %}
+                    <div style="position:relative;width:120px;height:120px;margin:0 auto 1rem">
+                        <svg viewBox="0 0 36 36" style="transform:rotate(-90deg)">
+                            <circle cx="18" cy="18" r="15.9"
+                                fill="none" stroke="#e2e8f0" stroke-width="3"></circle>
+                            <circle cx="18" cy="18" r="15.9"
+                                fill="none" stroke="#4f46e5" stroke-width="3"
+                                stroke-dasharray="{{ pct }}, 100"
+                                stroke-linecap="round"></circle>
+                        </svg>
+                        <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+                                    font-family:var(--font-display);font-weight:800;font-size:1.4rem;color:var(--text-primary)">
+                            {{ pct }}%
+                        </div>
+                    </div>
+                    <div style="font-size:.875rem;color:var(--text-secondary)">
+                        {{ completed_topics }} of {{ total_topics }} topics done
+                    </div>
+                    <div class="progress mt-2">
+                        <div class="progress-bar bg-brand" style="width:{{ pct }}%;background:linear-gradient(90deg,#4f46e5,#6366f1)"></div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Greeting based on time
+    function setGreeting() {
+        const h = new Date().getHours();
+        const el = document.getElementById('timeDisplay');
+        if (h < 12) el.textContent = 'Good morning ☀️';
+        else if (h < 17) el.textContent = 'Good afternoon 🌤️';
+        else el.textContent = 'Good evening 🌙';
+    }
+    setGreeting();
+</script>
+{% endblock %}

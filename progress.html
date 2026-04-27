@@ -1,0 +1,342 @@
+{% extends "base.html" %}
+{% block title %}Progress — AI Study Planner Pro{% endblock %}
+
+{% block extra_css %}
+<style>
+    .readiness-bar {
+        height: 10px;
+        border-radius: 100px;
+        background: var(--surface-3);
+        overflow: hidden;
+        margin-top: .5rem;
+    }
+    .readiness-fill {
+        height: 100%;
+        border-radius: 100px;
+        transition: width .8s cubic-bezier(.4,0,.2,1);
+    }
+
+    .subject-progress-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        padding: 1.5rem;
+        box-shadow: var(--shadow-sm);
+        transition: all .25s;
+    }
+    .subject-progress-card:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
+
+    .topic-check {
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        padding: .3rem 0;
+        font-size: .8rem;
+        color: var(--text-secondary);
+    }
+    .topic-check.done { color: #16a34a; }
+
+    .chart-container {
+        position: relative;
+        height: 280px;
+    }
+
+    .prediction-card {
+        border-radius: var(--radius-md);
+        padding: 1rem 1.25rem;
+        margin-bottom: .75rem;
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+    }
+    .pred-strong { background: #ecfdf5; border: 1px solid #a7f3d0; }
+    .pred-weak   { background: #fef2f2; border: 1px solid #fecaca; }
+
+    .readiness-label {
+        font-size: .68rem;
+        font-weight: 700;
+        padding: .2rem .5rem;
+        border-radius: 100px;
+    }
+    .ready-high   { background: #dcfce7; color: #16a34a; }
+    .ready-medium { background: #fef9c3; color: #b45309; }
+    .ready-low    { background: #fee2e2; color: #dc2626; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-wrapper">
+
+    <div class="page-header">
+        <h1>📊 Progress & Analytics</h1>
+        <p>Track your performance and readiness across all subjects.</p>
+    </div>
+
+    {% if subjects %}
+
+    <!-- Charts Row -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-8">
+            <div class="card">
+                <div class="card-body">
+                    <div class="section-title">
+                        <span class="dot"></span>Subject Completion & Readiness
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="progressChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="section-title">
+                        <span class="dot" style="background:#10b981"></span>Performance Prediction
+                    </div>
+
+                    {% if strong_subjects %}
+                    <div style="font-size:.72rem;font-weight:700;color:#16a34a;text-transform:uppercase;letter-spacing:.06em;margin-bottom:.5rem">
+                        💪 Strong Subjects
+                    </div>
+                    {% for s in strong_subjects %}
+                    <div class="prediction-card pred-strong">
+                        <i class="bi bi-emoji-smile-fill" style="color:#16a34a;font-size:1.1rem"></i>
+                        <div>
+                            <div style="font-weight:600;font-size:.875rem">{{ s.name }}</div>
+                            <div style="font-size:.72rem;color:#065f46">{{ s.progress or 0 }}% complete</div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                    {% endif %}
+
+                    {% if weak_subjects %}
+                    <div style="font-size:.72rem;font-weight:700;color:#dc2626;text-transform:uppercase;letter-spacing:.06em;margin:.75rem 0 .5rem">
+                        ⚠️ Needs Attention
+                    </div>
+                    {% for s in weak_subjects %}
+                    <div class="prediction-card pred-weak">
+                        <i class="bi bi-exclamation-triangle-fill" style="color:#dc2626;font-size:1.1rem"></i>
+                        <div>
+                            <div style="font-weight:600;font-size:.875rem">{{ s.name }}</div>
+                            <div style="font-size:.72rem;color:#991b1b">Only {{ s.progress or 0 }}% complete</div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                    {% endif %}
+
+                    {% if not strong_subjects and not weak_subjects %}
+                    <div class="empty-state" style="padding:1.5rem 0">
+                        <i class="bi bi-bar-chart" style="font-size:1.5rem"></i>
+                        <p style="font-size:.85rem;margin-top:.5rem">Add topics and mark them complete to see predictions.</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Doughnut Chart -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-5">
+            <div class="card">
+                <div class="card-body">
+                    <div class="section-title">
+                        <span class="dot" style="background:#8b5cf6"></span>Readiness Distribution
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="readinessChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-7">
+            <div class="card">
+                <div class="card-body">
+                    <div class="section-title">
+                        <span class="dot" style="background:#f59e0b"></span>Estimated Readiness Score per Subject
+                    </div>
+                    {% for s in subjects %}
+                    <div style="margin-bottom:1rem">
+                        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.3rem">
+                            <span style="font-size:.875rem;font-weight:600">{{ s.name }}</span>
+                            <div style="display:flex;align-items:center;gap:.5rem">
+                                <span class="readiness-label
+                                    {% if s.readiness_score >= 70 %}ready-high
+                                    {% elif s.readiness_score >= 40 %}ready-medium
+                                    {% else %}ready-low{% endif %}">
+                                    {{ s.readiness_score }}%
+                                </span>
+                                <span class="badge-difficulty badge-{{ s.difficulty|lower }}">{{ s.difficulty }}</span>
+                            </div>
+                        </div>
+                        <div class="readiness-bar">
+                            <div class="readiness-fill"
+                                 style="width:{{ s.readiness_score }}%;background:
+                                 {% if s.readiness_score >= 70 %}#10b981
+                                 {% elif s.readiness_score >= 40 %}#f59e0b
+                                 {% else %}#ef4444{% endif %}">
+                            </div>
+                        </div>
+                        {% if s.days_left is not none and s.days_left >= 0 %}
+                        <div style="font-size:.7rem;color:var(--text-muted);margin-top:.2rem">
+                            {{ s.days_left }} days to exam
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Individual Subject Progress -->
+    <div class="section-title mb-3">
+        <span class="dot" style="background:#0ea5e9"></span>Detailed Topic Progress
+    </div>
+    <div class="row g-4">
+        {% for s in subjects %}
+        <div class="col-md-6 col-lg-4">
+            <div class="subject-progress-card">
+                <!-- Header -->
+                <div style="display:flex;align-items:center;gap:.75rem;margin-bottom:1rem">
+                    <div style="width:12px;height:12px;border-radius:50%;background:{{ s.color }};flex-shrink:0"></div>
+                    <div style="font-family:var(--font-display);font-weight:700;flex:1">{{ s.name }}</div>
+                    <span class="badge-difficulty badge-{{ s.difficulty|lower }}">{{ s.difficulty }}</span>
+                </div>
+
+                <!-- Progress -->
+                <div style="display:flex;justify-content:space-between;font-size:.75rem;color:var(--text-muted);margin-bottom:.35rem">
+                    <span>{{ s.completed_count }}/{{ s.total_topics }} topics</span>
+                    <span>{{ s.progress or 0 }}%</span>
+                </div>
+                <div class="progress mb-3">
+                    <div class="progress-bar" style="width:{{ s.progress or 0 }}%;background:{{ s.color }}"></div>
+                </div>
+
+                <!-- Topics -->
+                <div style="max-height:160px;overflow-y:auto">
+                    {% for t in s.topics_list %}
+                    <div class="topic-check {% if t.completed %}done{% endif %}">
+                        {% if t.completed %}
+                            <i class="bi bi-check-circle-fill" style="font-size:.85rem;color:#16a34a"></i>
+                        {% else %}
+                            <i class="bi bi-circle" style="font-size:.85rem;color:var(--border)"></i>
+                        {% endif %}
+                        {{ t.name }}
+                    </div>
+                    {% else %}
+                    <p style="font-size:.75rem;color:var(--text-muted)">No topics added yet.</p>
+                    {% endfor %}
+                </div>
+
+                <div style="margin-top:.75rem;padding-top:.75rem;border-top:1px solid var(--border);
+                            display:flex;justify-content:space-between;font-size:.72rem;color:var(--text-muted)">
+                    <span><i class="bi bi-clock me-1"></i>{{ s.estimated_hours }}h planned</span>
+                    {% if s.days_left is not none and s.days_left >= 0 %}
+                    <span>{{ s.days_left }}d to exam</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    {% else %}
+    <div class="card">
+        <div class="card-body">
+            <div class="empty-state">
+                <i class="bi bi-bar-chart-line"></i>
+                <h5>No data to display yet</h5>
+                <p style="font-size:.85rem">Add subjects and topics to see your progress analytics.</p>
+                <a href="{{ url_for('subjects') }}" class="btn-brand mt-3">
+                    <i class="bi bi-plus-lg me-1"></i>Add Subjects
+                </a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<script>
+const labels = {{ labels|safe }};
+const progressVals = {{ progress_vals|safe }};
+const readinessVals = {{ readiness_vals|safe }};
+const colors = {{ colors|safe }};
+
+// Bar Chart — Progress vs Readiness
+if (labels.length > 0) {
+    const ctx1 = document.getElementById('progressChart').getContext('2d');
+    new Chart(ctx1, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    label: 'Completion %',
+                    data: progressVals,
+                    backgroundColor: colors.map(c => c + '99'),
+                    borderColor: colors,
+                    borderWidth: 2,
+                    borderRadius: 6,
+                    borderSkipped: false,
+                },
+                {
+                    label: 'Readiness Score',
+                    data: readinessVals,
+                    backgroundColor: colors.map(c => c + '44'),
+                    borderColor: colors.map(c => c + 'aa'),
+                    borderWidth: 1.5,
+                    borderRadius: 6,
+                    borderSkipped: false,
+                    borderDash: [4,4],
+                    type: 'line',
+                    fill: false,
+                    tension: 0.4,
+                    pointRadius: 5,
+                    pointBackgroundColor: colors,
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'top', labels: { font: { size: 11 }, usePointStyle: true, padding: 16 } }
+            },
+            scales: {
+                y: { beginAtZero: true, max: 100, grid: { color: '#f1f5f9' }, ticks: { font: { size: 10 } } },
+                x: { grid: { display: false }, ticks: { font: { size: 10 } } }
+            }
+        }
+    });
+
+    // Doughnut — Readiness
+    const ctx2 = document.getElementById('readinessChart').getContext('2d');
+    new Chart(ctx2, {
+        type: 'doughnut',
+        data: {
+            labels: labels,
+            datasets: [{
+                data: readinessVals,
+                backgroundColor: colors.map(c => c + 'cc'),
+                borderColor: colors,
+                borderWidth: 2,
+                hoverOffset: 8
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '65%',
+            plugins: {
+                legend: { position: 'bottom', labels: { font: { size: 10 }, padding: 12, usePointStyle: true } }
+            }
+        }
+    });
+}
+</script>
+{% endblock %}

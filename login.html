@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Login — AI Study Planner Pro{% endblock %}
+
+{% block extra_css %}
+<style>
+    body { background: linear-gradient(135deg, #f8fafc 0%, #ede9fe 100%); }
+    .auth-wrapper {
+        min-height: calc(100vh - var(--nav-h));
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2rem 1rem;
+    }
+    .auth-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-xl);
+        box-shadow: var(--shadow-lg);
+        padding: 2.5rem;
+        width: 100%;
+        max-width: 420px;
+    }
+    .auth-logo {
+        display: flex;
+        align-items: center;
+        gap: .6rem;
+        margin-bottom: 1.75rem;
+        justify-content: center;
+    }
+    .auth-title {
+        font-family: var(--font-display);
+        font-size: 1.5rem;
+        font-weight: 800;
+        color: var(--text-primary);
+        text-align: center;
+        margin-bottom: .35rem;
+    }
+    .auth-sub {
+        text-align: center;
+        color: var(--text-secondary);
+        font-size: .875rem;
+        margin-bottom: 2rem;
+    }
+    .btn-auth {
+        width: 100%;
+        background: linear-gradient(135deg, var(--brand), var(--brand-light));
+        color: #fff;
+        border: none;
+        border-radius: var(--radius-sm);
+        padding: .75rem;
+        font-weight: 700;
+        font-size: .95rem;
+        font-family: var(--font-display);
+        transition: all .2s;
+        box-shadow: 0 2px 12px rgba(79,70,229,.3);
+    }
+    .btn-auth:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 20px rgba(79,70,229,.4);
+    }
+    .divider {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        margin: 1.5rem 0;
+        color: var(--text-muted);
+        font-size: .78rem;
+    }
+    .divider::before, .divider::after {
+        content: '';
+        flex: 1;
+        height: 1px;
+        background: var(--border);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+    <div class="auth-card">
+        <div class="auth-logo">
+            <span class="brand-icon"><i class="bi bi-journal-bookmark-fill"></i></span>
+            <span style="font-family:var(--font-display);font-weight:800;color:var(--brand);font-size:1.1rem">
+                StudyPlannerAI
+            </span>
+        </div>
+
+        <h2 class="auth-title">Welcome back</h2>
+        <p class="auth-sub">Sign in to continue your study journey</p>
+
+        <form method="POST">
+            <div class="mb-3">
+                <label class="form-label">Email Address</label>
+                <div class="input-group">
+                    <span class="input-group-text" style="border-color:var(--border);background:var(--surface-3)">
+                        <i class="bi bi-envelope text-muted"></i>
+                    </span>
+                    <input type="email" name="email" class="form-control" placeholder="you@example.com" required>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label">Password</label>
+                <div class="input-group">
+                    <span class="input-group-text" style="border-color:var(--border);background:var(--surface-3)">
+                        <i class="bi bi-lock text-muted"></i>
+                    </span>
+                    <input type="password" name="password" id="pwField" class="form-control" placeholder="••••••••" required>
+                    <button type="button" class="input-group-text" style="border-color:var(--border);background:var(--surface-3);cursor:pointer"
+                            onclick="togglePw()">
+                        <i class="bi bi-eye" id="eyeIcon"></i>
+                    </button>
+                </div>
+            </div>
+
+            <button type="submit" class="btn-auth">
+                <i class="bi bi-box-arrow-in-right me-2"></i>Sign In
+            </button>
+        </form>
+
+        <div class="divider">or</div>
+
+        <p style="text-align:center;font-size:.875rem;color:var(--text-secondary)">
+            Don't have an account?
+            <a href="{{ url_for('signup') }}" style="color:var(--brand);font-weight:600">Create one free</a>
+        </p>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function togglePw() {
+    const f = document.getElementById('pwField');
+    const i = document.getElementById('eyeIcon');
+    if (f.type === 'password') { f.type = 'text'; i.className = 'bi bi-eye-slash'; }
+    else { f.type = 'password'; i.className = 'bi bi-eye'; }
+}
+</script>
+{% endblock %}

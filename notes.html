@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}Notes — AI Study Planner Pro{% endblock %}
+
+{% block extra_css %}
+<style>
+    .note-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        padding: 1.25rem 1.5rem;
+        box-shadow: var(--shadow-sm);
+        transition: all .25s;
+        position: relative;
+        overflow: hidden;
+    }
+    .note-card::before {
+        content: '';
+        position: absolute;
+        top: 0; left: 0;
+        width: 4px; height: 100%;
+        background: var(--brand);
+    }
+    .note-card:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
+
+    .note-title {
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: .95rem;
+        margin-bottom: .5rem;
+    }
+    .note-content {
+        font-size: .85rem;
+        color: var(--text-secondary);
+        line-height: 1.6;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+    .note-meta {
+        display: flex;
+        align-items: center;
+        gap: .75rem;
+        margin-top: .75rem;
+        font-size: .72rem;
+        color: var(--text-muted);
+    }
+    .note-subject-tag {
+        background: #ede9fe;
+        color: var(--brand);
+        border-radius: 100px;
+        padding: .15rem .55rem;
+        font-weight: 600;
+        font-size: .7rem;
+    }
+    .note-reminder {
+        background: #fef9c3;
+        color: #b45309;
+        border-radius: 100px;
+        padding: .15rem .55rem;
+        font-weight: 600;
+        font-size: .7rem;
+    }
+
+    .add-note-form {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        padding: 1.75rem;
+        box-shadow: var(--shadow-sm);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-wrapper">
+
+    <div class="page-header">
+        <h1>📌 Notes & Reminders</h1>
+        <p>Save quick notes and attach them to subjects.</p>
+    </div>
+
+    <div class="row g-4">
+        <!-- Add Note Form -->
+        <div class="col-lg-4">
+            <div class="add-note-form">
+                <div class="section-title mb-3">
+                    <span class="dot"></span>Add New Note
+                </div>
+                <form method="POST">
+                    <div class="mb-3">
+                        <label class="form-label">Title *</label>
+                        <input type="text" name="title" class="form-control" placeholder="Note title…" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Content</label>
+                        <textarea name="content" class="form-control" rows="4"
+                                  placeholder="Write your note here…" style="resize:vertical"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Attach to Subject <span style="color:var(--text-muted)">(optional)</span></label>
+                        <select name="subject_id" class="form-select">
+                            <option value="">— No subject —</option>
+                            {% for s in subjects %}
+                            <option value="{{ s.id }}">{{ s.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label">Reminder Date <span style="color:var(--text-muted)">(optional)</span></label>
+                        <input type="date" name="reminder_date" class="form-control">
+                    </div>
+                    <button type="submit" class="btn-brand" style="width:100%">
+                        <i class="bi bi-pin-fill me-1"></i>Save Note
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Notes List -->
+        <div class="col-lg-8">
+            {% if notes %}
+            <div class="row g-3">
+                {% for note in notes %}
+                <div class="col-12 col-md-6">
+                    <div class="note-card">
+                        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem">
+                            <div class="note-title">{{ note.title }}</div>
+                            <form method="POST" action="{{ url_for('delete_note', note_id=note.id) }}"
+                                  onsubmit="return confirm('Delete this note?')" style="flex-shrink:0">
+                                <button type="submit"
+                                        style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:.9rem;padding:.2rem"
+                                        title="Delete note">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </form>
+                        </div>
+
+                        {% if note.content %}
+                        <div class="note-content">{{ note.content[:200] }}{% if note.content|length > 200 %}…{% endif %}</div>
+                        {% endif %}
+
+                        <div class="note-meta">
+                            <span><i class="bi bi-clock me-1"></i>
+                                {{ note.created_at[:10] if note.created_at else '' }}
+                            </span>
+                            {% if note.subject_name %}
+                            <span class="note-subject-tag">
+                                <i class="bi bi-book me-1"></i>{{ note.subject_name }}
+                            </span>
+                            {% endif %}
+                            {% if note.reminder_date %}
+                            <span class="note-reminder">
+                                <i class="bi bi-bell me-1"></i>{{ note.reminder_date }}
+                            </span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="card">
+                <div class="card-body">
+                    <div class="empty-state">
+                        <i class="bi bi-sticky"></i>
+                        <h5>No notes yet</h5>
+                        <p style="font-size:.85rem">Add your first note using the form on the left.</p>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Edit Subject — AI Study Planner Pro{% endblock %}
+
+{% block content %}
+<div class="page-wrapper" style="max-width:560px">
+    <div class="page-header">
+        <h1>✏️ Edit Subject</h1>
+        <p>Update subject details and exam date.</p>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <form method="POST">
+                <div class="mb-3">
+                    <label class="form-label">Subject Name *</label>
+                    <input type="text" name="name" class="form-control" value="{{ subject.name }}" required>
+                </div>
+                <div class="row g-3">
+                    <div class="col-6">
+                        <label class="form-label">Difficulty</label>
+                        <select name="difficulty" class="form-select">
+                            <option value="Easy" {% if subject.difficulty == 'Easy' %}selected{% endif %}>🟢 Easy</option>
+                            <option value="Medium" {% if subject.difficulty == 'Medium' %}selected{% endif %}>🟡 Medium</option>
+                            <option value="Hard" {% if subject.difficulty == 'Hard' %}selected{% endif %}>🔴 Hard</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label">Estimated Hours</label>
+                        <input type="number" name="estimated_hours" class="form-control"
+                               value="{{ subject.estimated_hours }}" min="1" max="500" step="0.5">
+                    </div>
+                </div>
+                <div class="mt-3 mb-4">
+                    <label class="form-label">Exam Date <span style="color:var(--text-muted)">(optional)</span></label>
+                    <input type="date" name="exam_date" class="form-control"
+                           value="{{ subject.exam_date or '' }}">
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="{{ url_for('subjects') }}" class="btn-ghost">← Cancel</a>
+                    <button type="submit" class="btn-brand">
+                        <i class="bi bi-check-lg me-1"></i>Save Changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

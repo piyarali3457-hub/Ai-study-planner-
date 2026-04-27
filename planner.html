@@ -1,0 +1,314 @@
+{% extends "base.html" %}
+{% block title %}AI Planner — AI Study Planner Pro{% endblock %}
+
+{% block extra_css %}
+<style>
+    .planner-hero {
+        background: linear-gradient(135deg, #1e1b4b, #312e81, #4338ca);
+        border-radius: var(--radius-xl);
+        padding: 2rem 2.5rem;
+        color: #fff;
+        margin-bottom: 2rem;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .planner-hero::before {
+        content: '';
+        position: absolute;
+        top: -80px;
+        right: -80px;
+        width: 240px;
+        height: 240px;
+        border-radius: 50%;
+        background: rgba(255,255,255,.05);
+    }
+
+    .day-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        overflow: hidden;
+        transition: all .25s;
+        box-shadow: var(--shadow-sm);
+    }
+
+    .day-card:hover {
+        box-shadow: var(--shadow-md);
+    }
+
+    .day-card.today-card {
+        border-color: var(--brand);
+        box-shadow: 0 0 0 2px rgba(79,70,229,.15), var(--shadow-md);
+    }
+
+    .day-header {
+        padding: 1rem 1.25rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .day-name {
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: .95rem;
+    }
+
+    .day-date {
+        font-size: .75rem;
+        color: var(--text-muted);
+    }
+
+    .today-badge {
+        background: var(--brand);
+        color: #fff;
+        font-size: .65rem;
+        font-weight: 700;
+        padding: .2rem .55rem;
+        border-radius: 100px;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+    }
+
+    .session-row {
+        display: flex;
+        align-items: center;
+        gap: .75rem;
+        padding: .65rem 1.25rem;
+        border-top: 1px solid var(--border);
+        transition: background .15s;
+    }
+
+    .session-row:hover {
+        background: var(--surface-2);
+    }
+
+    .session-bar {
+        width: 4px;
+        height: 36px;
+        border-radius: 2px;
+        flex-shrink: 0;
+    }
+
+    .session-subject {
+        font-weight: 600;
+        font-size: .875rem;
+        flex: 1;
+    }
+
+    .session-meta {
+        font-size: .72rem;
+        color: var(--text-muted);
+        margin-top: .1rem;
+    }
+
+    .session-hours {
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: .875rem;
+        color: var(--text-primary);
+        white-space: nowrap;
+    }
+
+    .break-tip {
+        padding: .75rem 1.25rem;
+        border-top: 1px solid var(--border);
+        background: var(--surface-2);
+        font-size: .72rem;
+        color: var(--text-secondary);
+        display: flex;
+        align-items: flex-start;
+        gap: .5rem;
+    }
+
+    .hours-control {
+        display: flex;
+        align-items: center;
+        gap: .75rem;
+    }
+
+    .hours-btn {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        border: 1.5px solid var(--border);
+        background: var(--surface);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        transition: all .2s;
+        font-weight: 700;
+        color: var(--brand);
+    }
+
+    .hours-btn:hover {
+        background: var(--brand);
+        color: #fff;
+        border-color: var(--brand);
+    }
+
+    .hours-display {
+        font-family: var(--font-display);
+        font-weight: 800;
+        font-size: 1.25rem;
+        color: var(--brand);
+        min-width: 2.5rem;
+        text-align: center;
+    }
+
+    .legend-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        display: inline-block;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-wrapper">
+
+    <!-- Hero Header -->
+    <div class="planner-hero">
+        <div style="position:relative;z-index:2">
+            <div style="font-size:.78rem;color:#a5b4fc;font-weight:600;text-transform:uppercase;letter-spacing:.08em;margin-bottom:.5rem">
+                <i class="bi bi-cpu me-1"></i>AI-Generated
+            </div>
+
+            <h1 style="font-family:var(--font-display);font-size:1.75rem;font-weight:800;color:#fff;margin-bottom:.5rem">
+                Your 7-Day Study Plan
+            </h1>
+
+            <p style="color:#c7d2fe;font-size:.9rem;margin:0">
+                Intelligently generated based on difficulty, exam proximity, and your progress.
+            </p>
+        </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+
+                <div>
+                    <div class="section-title" style="margin-bottom:.25rem">
+                        <span class="dot"></span>Daily Study Hours
+                    </div>
+                    <p style="font-size:.8rem;color:var(--text-muted);margin:0">
+                        Adjust to regenerate the plan
+                    </p>
+                </div>
+
+                <div class="hours-control">
+                    <button class="hours-btn" onclick="adjustHours(-1)">−</button>
+
+                    <div class="hours-display" id="hoursDisplay">{{ daily_hours }}</div>
+
+                    <button class="hours-btn" onclick="adjustHours(1)">+</button>
+
+                    <span style="font-size:.8rem;color:var(--text-muted)">hrs/day</span>
+
+                    <a id="regenerateBtn" href="{{ url_for('planner', hours=daily_hours) }}" class="btn-brand ms-2">
+                        <i class="bi bi-arrow-clockwise me-1"></i>Regenerate
+                    </a>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Legend -->
+    {% if timetable %}
+    <div class="d-flex gap-3 flex-wrap mb-3" style="font-size:.78rem;color:var(--text-secondary)">
+        <span><span class="legend-dot" style="background:#ef4444"></span> Final Revision (≤2 days)</span>
+        <span><span class="legend-dot" style="background:#f97316"></span> Revision (≤5 days)</span>
+        <span><span class="legend-dot" style="background:#f59e0b"></span> Intensive (≤10 days)</span>
+        <span><span class="legend-dot" style="background:#4f46e5"></span> Regular Study</span>
+    </div>
+
+    <!-- Timetable -->
+    <div class="row g-3">
+        {% for day in timetable %}
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="day-card {% if day.is_today %}today-card{% endif %}">
+
+                <div class="day-header" style="background:{% if day.is_today %}linear-gradient(135deg,#ede9fe,#f5f3ff){% else %}var(--surface-2){% endif %}">
+                    <div>
+                        <div class="day-name">
+                            {{ day.day }}
+                            {% if day.is_today %}
+                            <span class="today-badge ms-1">Today</span>
+                            {% endif %}
+                        </div>
+                        <div class="day-date">{{ day.date }}</div>
+                    </div>
+
+                    <div style="text-align:right">
+                        <div style="font-family:var(--font-display);font-weight:800;font-size:1rem;color:var(--brand)">
+                            {{ day.total_hours }}h
+                        </div>
+                        <div style="font-size:.68rem;color:var(--text-muted)">total</div>
+                    </div>
+                </div>
+
+                {% if day.sessions %}
+                    {% for session in day.sessions %}
+                    <div class="session-row">
+                        <div class="session-bar" style="background:{{ session.color }}"></div>
+
+                        <div style="flex:1;min-width:0">
+                            <div class="session-subject text-truncate">{{ session.subject }}</div>
+                            <div class="session-meta">{{ session.type }} · {{ session.difficulty }}</div>
+                        </div>
+
+                        <div class="session-hours">{{ session.hours }}h</div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="session-row" style="justify-content:center;color:var(--text-muted);font-size:.8rem">
+                        No sessions scheduled
+                    </div>
+                {% endif %}
+
+                <div class="break-tip">
+                    <i class="bi bi-cup-hot-fill" style="color:#f59e0b;flex-shrink:0;margin-top:.05rem"></i>
+                    {{ day.break_tip }}
+                </div>
+
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    {% else %}
+    <div class="card">
+        <div class="card-body">
+            <div class="empty-state">
+                <i class="bi bi-calendar-week"></i>
+                <h5>No plan generated yet</h5>
+                <p style="font-size:.85rem;margin-top:.5rem">
+                    Add subjects with exam dates to generate your AI timetable.
+                </p>
+                <a href="{{ url_for('subjects') }}" class="btn-brand mt-3">
+                    <i class="bi bi-plus-lg me-1"></i>Add Subjects
+                </a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let currentHours = {{ daily_hours }};
+
+    function adjustHours(delta) {
+        currentHours = Math.max(2, Math.min(12, currentHours + delta));
+        document.getElementById('hoursDisplay').textContent = currentHours;
+        document.getElementById('regenerateBtn').href = '/planner?hours=' + currentHours;
+    }
+</script>
+{% endblock %}

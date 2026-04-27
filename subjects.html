@@ -1,0 +1,418 @@
+{% extends "base.html" %}
+{% block title %}Subjects — AI Study Planner Pro{% endblock %}
+
+{% block extra_css %}
+<style>
+    .subject-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        overflow: hidden;
+        transition: all .25s;
+        box-shadow: var(--shadow-sm);
+    }
+    .subject-card:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
+
+    .subject-header {
+        padding: 1.25rem 1.5rem;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+    }
+    .subject-color-dot {
+        width: 14px; height: 14px;
+        border-radius: 50%;
+        flex-shrink: 0;
+    }
+    .subject-name {
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: 1rem;
+        flex: 1;
+    }
+    .subject-body { padding: 1.25rem 1.5rem; }
+
+    .meta-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: .78rem;
+        color: var(--text-secondary);
+        margin-bottom: .75rem;
+    }
+    .meta-item {
+        display: flex;
+        align-items: center;
+        gap: .3rem;
+    }
+
+    .topic-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: .4rem;
+        background: var(--surface-3);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: .25rem .6rem;
+        font-size: .75rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all .15s;
+        user-select: none;
+    }
+    .topic-pill.completed {
+        background: #dcfce7;
+        border-color: #a7f3d0;
+        color: #065f46;
+        text-decoration: line-through;
+        opacity: .8;
+    }
+    .topic-pill:hover { box-shadow: var(--shadow-sm); }
+
+    .add-subject-card {
+        background: linear-gradient(135deg, #f8fafc, #f1f5f9);
+        border: 2px dashed var(--border);
+        border-radius: var(--radius-lg);
+        padding: 2rem;
+    }
+
+    .filter-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: .35rem;
+        padding: .4rem .9rem;
+        border-radius: 100px;
+        font-size: .78rem;
+        font-weight: 600;
+        border: 1.5px solid var(--border);
+        background: var(--surface);
+        color: var(--text-secondary);
+        text-decoration: none;
+        transition: all .2s;
+        cursor: pointer;
+    }
+    .filter-pill.active, .filter-pill:hover {
+        background: var(--brand);
+        color: #fff;
+        border-color: var(--brand);
+    }
+
+    .priority-ring {
+        width: 52px; height: 52px;
+        flex-shrink: 0;
+    }
+    .priority-ring text {
+        font-family: var(--font-display);
+        font-weight: 700;
+    }
+
+    .topic-form { display: none; }
+    .topic-form.show { display: flex; }
+
+    .btn-add-topic {
+        font-size: .75rem;
+        font-weight: 600;
+        color: var(--brand);
+        background: none;
+        border: none;
+        cursor: pointer;
+        padding: .25rem .5rem;
+        border-radius: var(--radius-sm);
+        transition: background .2s;
+    }
+    .btn-add-topic:hover { background: var(--surface-3); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-wrapper">
+
+    <!-- Header -->
+    <div class="page-header d-flex align-items-center justify-content-between flex-wrap gap-3">
+        <div>
+            <h1>📚 My Subjects</h1>
+            <p>Manage subjects, topics, and exam dates.</p>
+        </div>
+        <button class="btn-brand" data-bs-toggle="modal" data-bs-target="#addSubjectModal">
+            <i class="bi bi-plus-lg me-1"></i> Add Subject
+        </button>
+    </div>
+
+    <!-- Search & Filter -->
+    <div class="card mb-4">
+        <div class="card-body" style="padding:1rem 1.5rem">
+            <form method="GET" action="{{ url_for('subjects') }}" class="d-flex gap-2 flex-wrap align-items-center">
+                <div class="input-group" style="max-width:320px">
+                    <span class="input-group-text" style="border-color:var(--border);background:var(--surface-3)">
+                        <i class="bi bi-search text-muted"></i>
+                    </span>
+                    <input type="text" name="search" class="form-control" placeholder="Search subjects…"
+                           value="{{ search }}">
+                </div>
+                <div class="d-flex gap-2 flex-wrap">
+                    <a href="{{ url_for('subjects', filter='all') }}"
+                       class="filter-pill {% if filter_type == 'all' %}active{% endif %}">All</a>
+                    <a href="{{ url_for('subjects', filter='upcoming') }}"
+                       class="filter-pill {% if filter_type == 'upcoming' %}active{% endif %}">
+                        <i class="bi bi-calendar-event"></i> Upcoming</a>
+                    <a href="{{ url_for('subjects', filter='weak') }}"
+                       class="filter-pill {% if filter_type == 'weak' %}active{% endif %}">
+                        <i class="bi bi-exclamation-triangle"></i> Weak</a>
+                    <a href="{{ url_for('subjects', filter='completed') }}"
+                       class="filter-pill {% if filter_type == 'completed' %}active{% endif %}">
+                        <i class="bi bi-check-circle"></i> Strong</a>
+                </div>
+                {% if search %}
+                <a href="{{ url_for('subjects') }}" class="btn-ghost" style="padding:.4rem .8rem;font-size:.8rem">
+                    <i class="bi bi-x"></i> Clear
+                </a>
+                {% endif %}
+            </form>
+        </div>
+    </div>
+
+    <!-- Subjects Grid -->
+    {% if subjects %}
+    <div class="row g-4">
+        {% for s in subjects %}
+        <div class="col-12 col-md-6 col-xl-4">
+            <div class="subject-card">
+                <!-- Subject Header -->
+                <div class="subject-header">
+                    <div class="subject-color-dot" style="background:{{ s.color }}"></div>
+                    <div class="subject-name">{{ s.name }}</div>
+                    <span class="badge-difficulty badge-{{ s.difficulty|lower }}">{{ s.difficulty }}</span>
+                    <div class="dropdown">
+                        <button class="btn btn-sm" style="border:none;background:none;color:var(--text-muted)"
+                                data-bs-toggle="dropdown">
+                            <i class="bi bi-three-dots-vertical"></i>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="border-radius:10px;border:1px solid var(--border);font-size:.85rem">
+                            <li>
+                                <a class="dropdown-item" href="{{ url_for('edit_subject', subject_id=s.id) }}">
+                                    <i class="bi bi-pencil me-2 text-brand"></i>Edit Subject
+                                </a>
+                            </li>
+                            <li>
+                                <form method="POST" action="{{ url_for('delete_subject', subject_id=s.id) }}"
+                                      onsubmit="return confirm('Delete {{ s.name }}?')">
+                                    <button type="submit" class="dropdown-item text-danger">
+                                        <i class="bi bi-trash me-2"></i>Delete
+                                    </button>
+                                </form>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Body -->
+                <div class="subject-body">
+                    <!-- Meta -->
+                    <div class="meta-row">
+                        <span class="meta-item">
+                            <i class="bi bi-clock" style="color:var(--text-muted)"></i>
+                            {{ s.estimated_hours }}h estimated
+                        </span>
+                        {% if s.exam_date %}
+                        <span class="meta-item">
+                            <i class="bi bi-calendar3" style="color:var(--text-muted)"></i>
+                            {{ s.exam_date }}
+                        </span>
+                        {% endif %}
+                    </div>
+
+                    <!-- Exam urgency -->
+                    {% if s.days_left is not none %}
+                    <div class="mb-2">
+                        <span class="urgency-badge
+                            {% if s.days_left < 0 %}urgency-low
+                            {% elif s.days_left <= 2 %}urgency-critical
+                            {% elif s.days_left <= 7 %}urgency-high
+                            {% elif s.days_left <= 14 %}urgency-medium
+                            {% else %}urgency-low{% endif %}">
+                            {% if s.days_left < 0 %}
+                                Exam passed
+                            {% elif s.days_left == 0 %}
+                                Exam today!
+                            {% else %}
+                                {{ s.days_left }} days to exam
+                            {% endif %}
+                        </span>
+                        <span class="ms-2" style="font-size:.72rem;color:var(--text-muted)">
+                            Priority: {{ s.priority_score }}
+                        </span>
+                    </div>
+                    {% endif %}
+
+                    <!-- Progress -->
+                    <div class="mb-1" style="display:flex;justify-content:space-between;font-size:.75rem;color:var(--text-muted)">
+                        <span>Progress</span>
+                        <span id="progress-label-{{ s.id }}">
+                            {{ s.completed_count }}/{{ s.total_topics }} topics · {{ s.progress or 0 }}%
+                        </span>
+                    </div>
+                    <div class="progress mb-3" style="height:6px">
+                        <div class="progress-bar" id="progress-bar-{{ s.id }}"
+                             style="width:{{ s.progress or 0 }}%;background:{{ s.color }}"></div>
+                    </div>
+
+                    <!-- Topics -->
+                    <div class="mb-2" style="font-size:.75rem;font-weight:600;color:var(--text-secondary);
+                                             text-transform:uppercase;letter-spacing:.05em">
+                        Topics
+                        <button class="btn-add-topic" onclick="toggleTopicForm({{ s.id }})">
+                            <i class="bi bi-plus"></i> Add
+                        </button>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-1 mb-2">
+                        {% for t in s.topics_list %}
+                        <div class="topic-pill {% if t.completed %}completed{% endif %}"
+                             onclick="toggleTopic({{ t.id }}, this, {{ s.id }})"
+                             title="Click to toggle completion">
+                            {% if t.completed %}
+                                <i class="bi bi-check-circle-fill" style="color:#16a34a;font-size:.7rem"></i>
+                            {% else %}
+                                <i class="bi bi-circle" style="font-size:.7rem;color:var(--text-muted)"></i>
+                            {% endif %}
+                            {{ t.name }}
+                            <form method="POST" action="{{ url_for('delete_topic', topic_id=t.id) }}"
+                                  style="display:inline;margin:0;padding:0"
+                                  onsubmit="return confirm('Remove topic?')">
+                                <button type="submit"
+                                        onclick="event.stopPropagation()"
+                                        style="background:none;border:none;padding:0 0 0 2px;cursor:pointer;color:var(--text-muted);font-size:.65rem;line-height:1">
+                                    ×
+                                </button>
+                            </form>
+                        </div>
+                        {% else %}
+                        <span style="font-size:.75rem;color:var(--text-muted)">No topics yet — add one!</span>
+                        {% endfor %}
+                    </div>
+
+                    <!-- Add Topic Form -->
+                    <form method="POST" action="{{ url_for('add_topic', subject_id=s.id) }}"
+                          class="topic-form gap-2" id="topicForm-{{ s.id }}">
+                        <input type="text" name="topic_name" class="form-control form-control-sm"
+                               placeholder="Topic name…" style="flex:1" required>
+                        <button type="submit" class="btn-brand" style="padding:.35rem .75rem;font-size:.78rem">
+                            Add
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    {% else %}
+    <div class="card">
+        <div class="card-body">
+            <div class="empty-state">
+                <i class="bi bi-journal-plus"></i>
+                <h5>No subjects found</h5>
+                <p style="font-size:.85rem;margin-top:.5rem">
+                    {% if search or filter_type != 'all' %}
+                    Try adjusting your search or filter.
+                    {% else %}
+                    Start by adding your first subject!
+                    {% endif %}
+                </p>
+                <button class="btn-brand mt-3" data-bs-toggle="modal" data-bs-target="#addSubjectModal">
+                    <i class="bi bi-plus-lg me-1"></i> Add First Subject
+                </button>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Add Subject Modal -->
+<div class="modal fade" id="addSubjectModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border-radius:var(--radius-xl);border:1px solid var(--border)">
+            <div class="modal-header" style="border-bottom:1px solid var(--border);padding:1.25rem 1.5rem">
+                <h5 class="modal-title" style="font-family:var(--font-display);font-weight:800">
+                    <i class="bi bi-plus-circle me-2 text-brand"></i>Add New Subject
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('subjects') }}">
+                <div class="modal-body" style="padding:1.5rem">
+                    <div class="mb-3">
+                        <label class="form-label">Subject Name *</label>
+                        <input type="text" name="name" class="form-control" placeholder="e.g. Mathematics, Physics…" required>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <label class="form-label">Difficulty</label>
+                            <select name="difficulty" class="form-select">
+                                <option value="Easy">🟢 Easy</option>
+                                <option value="Medium" selected>🟡 Medium</option>
+                                <option value="Hard">🔴 Hard</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">Est. Hours</label>
+                            <input type="number" name="estimated_hours" class="form-control"
+                                   value="10" min="1" max="500" step="0.5">
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <label class="form-label">Exam Date <span style="color:var(--text-muted)">(optional)</span></label>
+                        <input type="date" name="exam_date" class="form-control">
+                    </div>
+                </div>
+                <div class="modal-footer" style="border-top:1px solid var(--border);padding:1rem 1.5rem">
+                    <button type="button" class="btn-ghost" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn-brand">
+                        <i class="bi bi-plus-lg me-1"></i>Add Subject
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function toggleTopicForm(id) {
+    const form = document.getElementById('topicForm-' + id);
+    form.classList.toggle('show');
+    if (form.classList.contains('show')) {
+        form.querySelector('input').focus();
+    }
+}
+
+async function toggleTopic(topicId, el, subjectId) {
+    // Don't trigger if clicking the delete button
+    if (event.target.tagName === 'BUTTON') return;
+
+    try {
+        const res = await fetch(`/topic/toggle/${topicId}`, { method: 'POST' });
+        const data = await res.json();
+        if (data.status === 1) {
+            el.classList.add('completed');
+            el.querySelector('i').className = 'bi bi-check-circle-fill';
+            el.querySelector('i').style.color = '#16a34a';
+        } else {
+            el.classList.remove('completed');
+            el.querySelector('i').className = 'bi bi-circle';
+            el.querySelector('i').style.color = 'var(--text-muted)';
+        }
+        // Update progress bar
+        const bar = document.getElementById('progress-bar-' + subjectId);
+        if (bar) bar.style.width = data.progress + '%';
+        const label = document.getElementById('progress-label-' + subjectId);
+        if (label) {
+            const allPills = document.querySelectorAll(`[onclick*="toggleTopic("][onclick*="${subjectId}"]`);
+            const completedPills = document.querySelectorAll(`.topic-pill.completed`);
+            label.textContent = `${data.progress}%`;
+        }
+    } catch(e) { console.error(e); }
+}
+</script>
+{% endblock %}
